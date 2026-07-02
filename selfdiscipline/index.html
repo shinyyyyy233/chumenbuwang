@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>自律打卡</title>
+
+<link rel="manifest" href="/selfdiscipline/manifest.json">
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="自律打卡">
+<link rel="apple-touch-icon" href="/selfdiscipline/icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="512x512" href="/selfdiscipline/icons/icon-512.png">
+
+<meta name="theme-color" content="#0F0F1A">
+
+<style>
+:root {
+  --bg: #0F0F1A;
+  --bg-card: #1A1A2E;
+  --bg-card-hover: #22223A;
+  --glass-bg: rgba(15,15,26,0.88);
+
+  --text: #F0EEFA;
+  --text-secondary: #9898B8;
+  --text-tertiary: #5C5C7A;
+  --text-quaternary: #2E2E44;
+
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px;
+
+  --text-xs: 12px; --text-sm: 14px; --text-base: 16px;
+  --text-md: 18px; --text-lg: 22px; --text-xl: 28px; --text-2xl: 36px;
+
+  --radius-sm: 12px; --radius-md: 18px; --radius-lg: 24px; --radius-xl: 32px;
+
+  --shadow-card: 0 2px 8px rgba(0,0,0,0.2), 0 1px 2px rgba(0,0,0,0.3);
+  --tab-height: 76px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --nav-safe: env(safe-area-inset-top, 0px);
+
+  /* 事项主题色 — 柔和版本 */
+  --color-run:    #34D399;
+  --color-lang:   #60A5FA;
+  --color-read:   #FBBF24;
+  --color-sleep:  #A78BFA;
+  --color-ai:     #F472B6;
+  --color-shop:   #2DD4BF;
+  --color-post:   #FB923C;
+  --color-biz:    #A78BFA;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { font-size: 16px; -webkit-text-size-adjust: 100%; height: 100%; }
+body {
+  font-family: 'PingFang SC', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  overflow-x: hidden;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+.app { max-width: 430px; margin: 0 auto; min-height: 100dvh; position: relative; }
+
+.page {
+  min-height: 100dvh;
+  padding: 0 var(--sp-5);
+  padding-bottom: calc(var(--tab-height) + var(--safe-bottom) + var(--sp-6));
+  display: none;
+  animation: pageIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.page.active { display: block; }
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== 今日页头部 ===== */
+.today-header {
+  padding: calc(var(--sp-10) + var(--nav-safe)) 0 var(--sp-3);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.today-header-left h1 {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  background: linear-gradient(135deg, #C4B5FD, #A78BFA, #818CF8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.today-date {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+/* ===== 综合进度环 ===== */
+.hero-ring-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-5) 0 var(--sp-6);
+}
+.hero-ring {
+  position: relative;
+  width: 130px; height: 130px;
+}
+.hero-ring svg { transform: rotate(-90deg); }
+.hero-ring-bg {
+  fill: none; stroke: var(--text-quaternary); stroke-width: 10; opacity: 0.6;
+}
+.hero-ring-fill {
+  fill: none; stroke: url(#ringGrad); stroke-width: 10; stroke-linecap: round;
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hero-ring-center {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.hero-ring-pct {
+  font-size: 40px; font-weight: 800; letter-spacing: -0.04em; line-height: 1;
+}
+.hero-ring-sub {
+  font-size: var(--text-xs); color: var(--text-secondary); font-weight: 600;
+  margin-top: 2px;
+}
+.hero-ring-streak {
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-top: var(--sp-3);
+  padding: 6px 14px;
+  border-radius: 20px;
+  background: rgba(251,191,36,0.12);
+  font-size: var(--text-xs); font-weight: 700; color: #FBBF24;
+}
+.hero-ring-streak .fire { font-size: 16px; }
+
+/* ===== 打卡列表 — 2 列网格 ===== */
+.check-list {
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3);
+}
+
+.check-row {
+  display: flex; flex-direction: column; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+.check-row:active { transform: scale(0.96); background: var(--bg-card-hover); }
+
+/* 顶部色条 */
+.check-row::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0;
+  height: 4px; border-radius: 0 0 3px 3px;
+  background: var(--row-color);
+  opacity: 0.25; transition: opacity 0.3s ease;
+}
+.check-row.checked::before { opacity: 1; }
+
+.check-row-icon {
+  width: 48px; height: 48px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; flex-shrink: 0;
+  background: color-mix(in srgb, var(--row-color) 12%, transparent);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.check-row.checked .check-row-icon {
+  background: var(--row-color);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--row-color) 30%, transparent);
+}
+
+.check-row-info { min-width: 0; }
+.check-row-name {
+  font-size: var(--text-base); font-weight: 650; letter-spacing: -0.01em;
+  transition: color 0.3s ease;
+}
+.check-row.checked .check-row-name { color: var(--row-color); }
+.check-row-meta {
+  font-size: 11px; color: var(--text-tertiary); font-weight: 500; margin-top: 2px;
+}
+
+/* 勾选标记 — 小圆点 + 勾 */
+.check-mark {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 2.5px solid var(--text-quaternary);
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  background: transparent;
+  margin-top: var(--sp-1);
+}
+.check-row.checked .check-mark {
+  border-color: var(--row-color);
+  background: var(--row-color);
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--row-color) 35%, transparent);
+}
+.check-mark svg {
+  width: 16px; height: 16px; opacity: 0; transform: scale(0.4);
+  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.check-row.checked .check-mark svg { opacity: 1; transform: scale(1); }
+
+/* 波纹从卡片中心扩散 */
+.check-ripple {
+  position: absolute; border-radius: 50%;
+  background: color-mix(in srgb, var(--row-color) 25%, transparent);
+  transform: scale(0); pointer-events: none; z-index: 1;
+}
+.check-ripple.go {
+  animation: rippleOut 0.6s ease-out forwards;
+}
+@keyframes rippleOut {
+  to { transform: scale(4); opacity: 0; }
+}
+
+/* 打卡波纹 */
+.check-ripple {
+  position: absolute; border-radius: 50%;
+  background: color-mix(in srgb, var(--row-color) 25%, transparent);
+  transform: scale(0); pointer-events: none; z-index: 1;
+}
+.check-ripple.go {
+  animation: rippleOut 0.6s ease-out forwards;
+}
+@keyframes rippleOut {
+  to { transform: scale(4); opacity: 0; }
+}
+
+/* ===== 统计页 ===== */
+.stats-header { padding: calc(var(--sp-10) + var(--nav-safe)) 0 var(--sp-5); }
+.stats-title {
+  font-size: var(--text-2xl); font-weight: 800; letter-spacing: -0.04em;
+  background: linear-gradient(135deg, #C4B5FD, #A78BFA, #818CF8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.section-label {
+  font-size: var(--text-xs); font-weight: 700; color: var(--text-tertiary);
+  text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: var(--sp-3);
+}
+.week-section { margin-bottom: var(--sp-8); }
+
+.week-card {
+  background: var(--bg-card); border-radius: var(--radius-md); padding: var(--sp-4) var(--sp-5);
+  display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2);
+  box-shadow: var(--shadow-card);
+}
+.week-card-icon {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; flex-shrink: 0;
+}
+.week-card-info { flex: 1; min-width: 0; }
+.week-card-name { font-size: var(--text-base); font-weight: 620; }
+.week-card-meta { font-size: var(--text-xs); color: var(--text-tertiary); font-weight: 500; }
+
+.week-mini-bar {
+  width: 80px; height: 6px; background: var(--text-quaternary);
+  border-radius: 3px; overflow: hidden;
+}
+.week-mini-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+.week-mini-count {
+  font-size: var(--text-xs); font-weight: 700; color: var(--text-secondary);
+  min-width: 40px; text-align: right;
+}
+
+/* 累计 */
+.cumulative-section { margin-bottom: var(--sp-8); }
+.cum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.cum-card {
+  background: var(--bg-card); border-radius: var(--radius-md);
+  padding: var(--sp-3) var(--sp-4); box-shadow: var(--shadow-card);
+}
+.cum-card-label { font-size: var(--text-xs); color: var(--text-tertiary); font-weight: 500; margin-bottom: 4px; }
+.cum-card-value { font-size: var(--text-lg); font-weight: 700; }
+
+/* 热力图 */
+.heatmap-section { margin-bottom: var(--sp-8); }
+.heatmap-wrapper {
+  background: var(--bg-card); border-radius: var(--radius-md);
+  padding: var(--sp-4); box-shadow: var(--shadow-card);
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+}
+.heatmap-rows { display: flex; flex-direction: column; gap: 4px; }
+.heatmap-row { display: flex; align-items: center; gap: 4px; }
+.heatmap-day-label {
+  width: 28px; font-size: 10px; color: var(--text-tertiary);
+  text-align: right; flex-shrink: 0; font-weight: 600;
+}
+.heatmap-cell {
+  width: 15px; height: 15px; border-radius: 4px; flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+.heatmap-cell:hover { transform: scale(1.5); }
+.heatmap-cell.l0 { background: #1E1E30; }
+.heatmap-cell.l1 { background: #312E81; }
+.heatmap-cell.l2 { background: #4F46E5; }
+.heatmap-cell.l3 { background: #818CF8; }
+.heatmap-cell.l4 { background: #C7D2FE; }
+.heatmap-legend {
+  display: flex; align-items: center; justify-content: flex-end; gap: 4px;
+  margin-top: var(--sp-2); font-size: 10px; color: var(--text-tertiary);
+}
+.heatmap-legend-cell { width: 12px; height: 12px; border-radius: 3px; }
+
+/* ===== TabBar ===== */
+.tabbar {
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 430px;
+  height: calc(var(--tab-height) + var(--safe-bottom)); padding-bottom: var(--safe-bottom);
+  background: var(--glass-bg);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border-top: 0.5px solid rgba(255,255,255,0.06);
+  display: flex; align-items: center; justify-content: space-evenly; z-index: 50;
+}
+.tab-item {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: var(--sp-2) var(--sp-5); border-radius: var(--radius-sm);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  border: none; background: none; font-family: inherit; color: var(--text-tertiary);
+}
+.tab-item.active { color: #A78BFA; }
+.tab-item-icon { font-size: 24px; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.tab-item.active .tab-item-icon { transform: scale(1.15); }
+.tab-item-label { font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.02em; }
+
+/* Toast */
+.toast {
+  position: fixed; top: calc(80px + var(--nav-safe)); left: 50%; transform: translateX(-50%);
+  background: var(--bg-card); color: var(--text); padding: 14px 28px; border-radius: 20px;
+  font-size: var(--text-sm); font-weight: 650; z-index: 200;
+  border: 1px solid rgba(255,255,255,0.08);
+  animation: toastIn 0.35s cubic-bezier(0.16, 1, 0.3, 1), toastOut 0.3s 1.5s ease-in forwards;
+  pointer-events: none; box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+}
+@keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(-12px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+@keyframes toastOut { from { opacity: 1; } to { opacity: 0; } }
+
+@media (max-width: 380px) {
+  :root { --text-2xl: 28px; }
+  .check-row { padding: var(--sp-4) var(--sp-2) var(--sp-3); }
+  .check-row-icon { width: 40px; height: 40px; font-size: 24px; }
+  .check-list { gap: var(--sp-2); }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A78BFA"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<script>
+// ============================================================
+//   数据层
+// ============================================================
+const SK = {
+  records: 'selfdiscipline-records-v2',
+  lastReset: 'selfdiscipline-last-reset-v2',
+};
+
+const HABITS = [
+  { id: 'run',    name: '运动',     icon: '🏃',   freq: 6, freqLabel: '每周 5-6 次', color: '#34D399' },
+  { id: 'lang',   name: '语言学习', icon: '📖',   freq: 4, freqLabel: '每周 4 次',   color: '#60A5FA' },
+  { id: 'read',   name: '阅读',     icon: '📚',   freq: 7, freqLabel: '每天',         color: '#FBBF24' },
+  { id: 'sleep',  name: '早睡',     icon: '🌙',   freq: 7, freqLabel: '每天',         color: '#A78BFA' },
+  { id: 'ai',     name: 'AI 学习',  icon: '🤖',   freq: 7, freqLabel: '每天',         color: '#F472B6' },
+  { id: 'shop',   name: '店铺运营', icon: '🛍️',   freq: 7, freqLabel: '每天',         color: '#2DD4BF' },
+  { id: 'post',   name: '账号更新', icon: '✍️',   freq: 2, freqLabel: '每周 1-2 篇',  color: '#FB923C' },
+  { id: 'biz',    name: '商业课程', icon: '💼',   freq: 1, freqLabel: '每周 1 次',    color: '#A78BFA' },
+];
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function fmtDate() {
+  const d = new Date();
+  const w = ['周日','周一','周二','周三','周四','周五','周六'];
+  return `${w[d.getDay()]} · ${d.getMonth()+1}月${d.getDate()}日`;
+}
+function getWeekStart(date) {
+  const d = new Date(date);
+  const day = d.getDay();
+  const diff = day === 0 ? 6 : day - 1;
+  d.setDate(d.getDate() - diff);
+  d.setHours(0,0,0,0);
+  return d;
+}
+function daysInWeek() {
+  const start = getWeekStart(new Date());
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(start);
+    d.setDate(d.getDate() + i);
+    days.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+  }
+  return days;
+}
+
+function getRecords() {
+  try { const r = JSON.parse(localStorage.getItem(SK.records)); return r || {}; }
+  catch { return {}; }
+}
+function saveRecords(v) { localStorage.setItem(SK.records, JSON.stringify(v)); }
+
+function isChecked(hid, dateKey) {
+  const recs = getRecords();
+  return !!(recs[dateKey] || {})[hid];
+}
+function toggleCheck(hid, dateKey) {
+  const recs = getRecords();
+  if (!recs[dateKey]) recs[dateKey] = {};
+  recs[dateKey][hid] = !recs[dateKey][hid];
+  saveRecords(recs);
+  return recs[dateKey][hid];
+}
+
+function dailyReset() {
+  const last = localStorage.getItem(SK.lastReset);
+  const t = todayKey();
+  if (last !== t) localStorage.setItem(SK.lastReset, t);
+}
+
+function getTodayChecked() {
+  const recs = getRecords();
+  const day = recs[todayKey()] || {};
+  return HABITS.filter(h => day[h.id]).map(h => h.id);
+}
+
+function getWeekStats() {
+  const weekDays = daysInWeek();
+  const recs = getRecords();
+  const stats = {};
+  HABITS.forEach(h => { stats[h.id] = 0; });
+  weekDays.forEach(d => {
+    const day = recs[d] || {};
+    HABITS.forEach(h => { if (day[h.id]) stats[h.id]++; });
+  });
+  return stats;
+}
+
+function getLongestStreak(hid) {
+  const recs = getRecords();
+  const dates = Object.keys(recs).sort();
+  let longest = 0, current = 0, prevDate = null;
+  dates.forEach(d => {
+    if ((recs[d]||{})[hid]) {
+      if (!prevDate) { current = 1; }
+      else {
+        const diff = (new Date(d) - new Date(prevDate)) / 86400000;
+        current = diff === 1 ? current + 1 : 1;
+      }
+      prevDate = d;
+      if (current > longest) longest = current;
+    }
+  });
+  return longest;
+}
+
+function getTotalDone(hid) {
+  const recs = getRecords();
+  let total = 0;
+  Object.values(recs).forEach(day => { if (day[hid]) total++; });
+  return total;
+}
+
+function getStreakForAll() {
+  const recs = getRecords();
+  let s = 0;
+  const d = new Date();
+  for (let i = 0; i < 365; i++) {
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    if (HABITS.every(h => (recs[key]||{})[h.id])) { s++; }
+    else break;
+    d.setDate(d.getDate() - 1);
+  }
+  return s;
+}
+
+function getStreakForAllBefore() {
+  const recs = getRecords();
+  let s = 0;
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  for (let i = 0; i < 365; i++) {
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    if (HABITS.every(h => (recs[key]||{})[h.id])) { s++; }
+    else break;
+    d.setDate(d.getDate() - 1);
+  }
+  return s;
+}
+
+function getHeatmapData() {
+  const recs = getRecords();
+  const data = {};
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    data[key] = HABITS.filter(h => (recs[key]||{})[h.id]).length;
+  }
+  return data;
+}
+
+function showToast(msg) {
+  const old = document.querySelector('.toast'); if (old) old.remove();
+  const t = document.createElement('div'); t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(),1900);
+}
+
+function esc(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+// ============================================================
+//   渲染
+// ============================================================
+let curTab = 'today';
+
+function render() {
+  document.getElementById('app').innerHTML = `
+    <div class="page active" id="page-today"></div>
+    <div class="page" id="page-stats"></div>
+    <div class="tabbar">
+      <button class="tab-item active" data-tab="today" onclick="switchTab('today')">
+        <span class="tab-item-icon">✓</span><span class="tab-item-label">打卡</span>
+      </button>
+      <button class="tab-item" data-tab="stats" onclick="switchTab('stats')">
+        <span class="tab-item-icon">▤</span><span class="tab-item-label">统计</span>
+      </button>
+    </div>
+  `;
+  renderToday();
+  renderStats();
+}
+
+function switchTab(tab) {
+  curTab = tab;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-item').forEach(t=>t.classList.remove('active'));
+  document.getElementById(`page-${tab}`)?.classList.add('active');
+  document.querySelector(`.tab-item[data-tab="${tab}"]`)?.classList.add('active');
+  if (tab==='today') renderToday();
+  if (tab==='stats') renderStats();
+}
+
+// ============================================================
+//   今日打卡页
+// ============================================================
+function renderToday() {
+  const pg = document.getElementById('page-today');
+  if (!pg) return;
+
+  const today = todayKey();
+  const checkedIds = getTodayChecked();
+  const doneCount = checkedIds.length;
+  const total = HABITS.length;
+  const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+  const allDone = doneCount === total;
+  const streak = allDone ? getStreakForAll() : getStreakForAllBefore();
+
+  const ringR = 56;
+  const ringLen = 2 * Math.PI * ringR;
+  const offset = ringLen * (1 - pct/100);
+
+  // 按历史打卡总次数降序排序
+  const sorted = [...HABITS].sort((a, b) => getTotalDone(b.id) - getTotalDone(a.id));
+  const rowsHtml = sorted.map(h => {
+    const checked = checkedIds.includes(h.id);
+    return `
+      <div class="check-row ${checked?'checked':''}" id="row-${h.id}" style="--row-color:${h.color}" onclick="doCheck('${h.id}')">
+        <div class="check-row-icon">${h.icon}</div>
+        <div class="check-row-info">
+          <div class="check-row-name">${esc(h.name)}</div>
+          <div class="check-row-meta">${esc(h.freqLabel)}</div>
+        </div>
+        <div class="check-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4,12 10,18 20,6"/>
+          </svg>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  pg.innerHTML = `
+    <div class="today-header">
+      <div class="today-header-left">
+        <h1>自律打卡</h1>
+        <div class="today-date">${fmtDate()}</div>
+      </div>
+    </div>
+    <div class="hero-ring-wrap">
+      <div class="hero-ring">
+        <svg width="130" height="130" viewBox="0 0 130 130">
+          <circle class="hero-ring-bg" cx="65" cy="65" r="${ringR}"/>
+          <circle class="hero-ring-fill" id="ring-fill" cx="65" cy="65" r="${ringR}"
+            stroke-dasharray="${ringLen}" stroke-dashoffset="${offset}"/>
+        </svg>
+        <div class="hero-ring-center">
+          <div class="hero-ring-pct" id="ring-pct" style="color:${pct===100?'#A78BFA':'var(--text)'}">${pct}%</div>
+          <div class="hero-ring-sub">${doneCount}/${total} 项</div>
+        </div>
+      </div>
+    </div>
+    ${streak > 0 ? `
+    <div style="text-align:center;margin-bottom:var(--sp-5);">
+      <span class="hero-ring-streak"><span class="fire">🔥</span> 连续 ${streak} 天全勤</span>
+    </div>` : ''}
+    <div class="check-list">${rowsHtml}</div>
+  `;
+}
+
+function doCheck(hid) {
+  const today = todayKey();
+  const newState = toggleCheck(hid, today);
+  const row = document.getElementById(`row-${hid}`);
+  if (!row) return;
+
+  if (newState) {
+    row.classList.add('checked');
+    // 波纹效果 — 从卡片中心扩散
+    const ripple = document.createElement('div');
+    ripple.className = 'check-ripple';
+    ripple.style.width = '90px'; ripple.style.height = '90px';
+    ripple.style.left = '50%'; ripple.style.top = '50%';
+    ripple.style.marginLeft = '-45px'; ripple.style.marginTop = '-45px';
+    row.appendChild(ripple);
+    requestAnimationFrame(() => ripple.classList.add('go'));
+    setTimeout(() => ripple.remove(), 650);
+
+    if (HABITS.every(h => isChecked(h.id, today))) {
+      setTimeout(() => showToast('🎉 全部完成！今天太自律了！'), 350);
+    }
+  } else {
+    row.classList.remove('checked');
+  }
+
+  // 更新进度环
+  setTimeout(() => {
+    const checkedIds = getTodayChecked();
+    const doneCount = checkedIds.length;
+    const total = HABITS.length;
+    const pct = Math.round((doneCount / total) * 100);
+    const ringLen = 2 * Math.PI * 56;
+    const fill = document.getElementById('ring-fill');
+    if (fill) fill.setAttribute('stroke-dashoffset', ringLen * (1 - pct/100));
+    const pctEl = document.getElementById('ring-pct');
+    if (pctEl) { pctEl.textContent = pct + '%'; pctEl.style.color = pct===100?'#A78BFA':'var(--text)'; }
+    const sub = document.querySelector('.hero-ring-sub');
+    if (sub) sub.textContent = doneCount+'/'+total+' 项';
+  }, 100);
+}
+
+// ============================================================
+//   统计页
+// ============================================================
+function renderStats() {
+  const pg = document.getElementById('page-stats');
+  if (!pg) return;
+
+  const weekStats = getWeekStats();
+  const heatmapData = getHeatmapData();
+
+  const weekCards = HABITS.map(h => {
+    const done = weekStats[h.id];
+    const pct = Math.min(Math.round((done / h.freq) * 100), 100);
+    return `
+      <div class="week-card">
+        <div class="week-card-icon" style="background:color-mix(in srgb, ${h.color} 15%, transparent)">${h.icon}</div>
+        <div class="week-card-info">
+          <div class="week-card-name">${esc(h.name)}</div>
+          <div class="week-card-meta">目标 ${h.freq} 次 · 本周 ${done} 次</div>
+        </div>
+        <div class="week-mini-bar">
+          <div class="week-mini-fill" style="width:${pct}%;background:${h.color}"></div>
+        </div>
+        <span class="week-mini-count">${done}/${h.freq}</span>
+      </div>
+    `;
+  }).join('');
+
+  const cumCards = HABITS.map(h => `
+    <div class="cum-card">
+      <div class="cum-card-label">${h.icon} ${esc(h.name)}</div>
+      <div class="cum-card-value" style="color:${h.color}">${getTotalDone(h.id)}<span style="font-size:var(--text-xs);font-weight:500;color:var(--text-tertiary);margin-left:2px;">次</span></div>
+      <div style="font-size:var(--text-xs);color:var(--text-tertiary);margin-top:2px;">最长 <b style="color:${h.color}">${getLongestStreak(h.id)}</b> 天</div>
+    </div>
+  `).join('');
+
+  pg.innerHTML = `
+    <div class="stats-header"><h1 class="stats-title">数据统计</h1></div>
+    <div class="week-section">
+      <div class="section-label">本周进度</div>
+      ${weekCards}
+    </div>
+    <div class="cumulative-section">
+      <div class="section-label">累计完成</div>
+      <div class="cum-grid">${cumCards}</div>
+    </div>
+    <div class="heatmap-section">
+      <div class="section-label">近 30 天打卡热力图</div>
+      <div class="heatmap-wrapper">${buildHeatmap(heatmapData)}</div>
+    </div>
+  `;
+}
+
+function buildHeatmap(data) {
+  const today = new Date();
+  const cells = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const count = data[key] || 0;
+    let level = count >= 8 ? 4 : count >= 6 ? 3 : count >= 3 ? 2 : count >= 1 ? 1 : 0;
+    cells.push({ count, level, date: d, dayOfWeek: d.getDay() });
+  }
+
+  const rows = [[],[],[],[],[],[],[]];
+  cells.forEach(c => rows[c.dayOfWeek].push(c));
+
+  const dayLabels = ['日','一','二','三','四','五','六'];
+  let html = '<div class="heatmap-rows">';
+  rows.forEach((row, idx) => {
+    if (row.length === 0) return;
+    html += '<div class="heatmap-row">';
+    html += `<span class="heatmap-day-label">${dayLabels[idx]}</span>`;
+    row.forEach(c => {
+      html += `<div class="heatmap-cell l${c.level}" title="${c.date.toLocaleDateString('zh-CN')} · ${c.count} 项"></div>`;
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+  html += `
+    <div class="heatmap-legend">
+      <span>少</span>
+      <div class="heatmap-legend-cell heatmap-cell l0"></div>
+      <div class="heatmap-legend-cell heatmap-cell l1"></div>
+      <div class="heatmap-legend-cell heatmap-cell l2"></div>
+      <div class="heatmap-legend-cell heatmap-cell l3"></div>
+      <div class="heatmap-legend-cell heatmap-cell l4"></div>
+      <span>多</span>
+    </div>`;
+  return html;
+}
+
+// ============================================================
+//   SW & Init
+// ============================================================
+function registerSW() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/selfdiscipline/sw.js')
+      .then(r => console.log('SW ok'))
+      .catch(e => console.log('SW err'));
+  }
+}
+function init() { dailyReset(); registerSW(); render(); }
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
