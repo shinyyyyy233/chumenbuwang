@@ -357,6 +357,8 @@ body {
 }
 @keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(-12px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
 @keyframes toastOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scaleIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
 
 @media (max-width: 380px) {
   :root { --text-2xl: 28px; }
@@ -434,14 +436,25 @@ function saveRecords(v) { localStorage.setItem(SK.records, JSON.stringify(v)); }
 
 function isChecked(hid, dateKey) {
   const recs = getRecords();
-  return !!(recs[dateKey] || {})[hid];
+  const v = (recs[dateKey] || {})[hid];
+  if (v === true || v === 1) return true;          // 兼容旧格式
+  if (v && typeof v === 'object' && v.checked) return true;
+  return false;
 }
-function toggleCheck(hid, dateKey) {
+function getNote(hid, dateKey) {
+  const recs = getRecords();
+  const v = (recs[dateKey] || {})[hid];
+  if (v && typeof v === 'object') return v.note || '';
+  return '';
+}
+function toggleCheck(hid, dateKey, note) {
   const recs = getRecords();
   if (!recs[dateKey]) recs[dateKey] = {};
-  recs[dateKey][hid] = !recs[dateKey][hid];
+  const old = recs[dateKey][hid];
+  const wasChecked = old === true || (old && old.checked);
+  recs[dateKey][hid] = wasChecked ? false : { checked: true, note: note || '' };
   saveRecords(recs);
-  return recs[dateKey][hid];
+  return !wasChecked;
 }
 
 function dailyReset() {
@@ -594,12 +607,13 @@ function renderToday() {
   const sorted = [...HABITS].sort((a, b) => getTotalDone(b.id) - getTotalDone(a.id));
   const rowsHtml = sorted.map(h => {
     const checked = checkedIds.includes(h.id);
+    const note = checked ? getNote(h.id, today) : '';
     return `
       <div class="check-row ${checked?'checked':''}" id="row-${h.id}" style="--row-color:${h.color}" onclick="doCheck('${h.id}')">
         <div class="check-row-icon">${h.icon}</div>
         <div class="check-row-info">
           <div class="check-row-name">${esc(h.name)}</div>
-          <div class="check-row-meta">${esc(h.freqLabel)}</div>
+          <div class="check-row-meta">${note ? esc(note) : esc(h.freqLabel)}</div>
         </div>
         <div class="check-mark">
           <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -640,43 +654,107 @@ function renderToday() {
 
 function doCheck(hid) {
   const today = todayKey();
-  const newState = toggleCheck(hid, today);
   const row = document.getElementById(`row-${hid}`);
   if (!row) return;
 
-  if (newState) {
-    row.classList.add('checked');
-    // 波纹效果 — 从卡片中心扩散
-    const ripple = document.createElement('div');
-    ripple.className = 'check-ripple';
-    ripple.style.width = '90px'; ripple.style.height = '90px';
-    ripple.style.left = '50%'; ripple.style.top = '50%';
-    ripple.style.marginLeft = '-45px'; ripple.style.marginTop = '-45px';
-    row.appendChild(ripple);
-    requestAnimationFrame(() => ripple.classList.add('go'));
-    setTimeout(() => ripple.remove(), 650);
+  if (isChecked(hid, today)) {
+    // 取消打卡
+    toggleCheck(hid, today);
+    row.classList.remove('checked');
+    updateRing();
+    return;
+  }
 
+  // 打卡 — 弹出备注输入
+  showNoteModal(hid, today, row);
+}
+
+function showNoteModal(hid, today, row) {
+  const habit = HABITS.find(h => h.id === hid);
+  const oldNote = getNote(hid, today);
+
+  const modal = document.createElement('div');
+  modal.id = 'note-modal';
+  modal.style.cssText = `
+    position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,0.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    animation:fadeIn 0.2s ease;
+  `;
+  modal.innerHTML = `
+    <div style="background:var(--bg-card);border-radius:var(--radius-lg);padding:var(--sp-6);
+      width:calc(100% - 64px);max-width:340px;box-shadow:0 16px 48px rgba(0,0,0,0.5);
+      border:1px solid rgba(255,255,255,0.08);animation:scaleIn 0.3s cubic-bezier(0.34,1.56,0.64,1);">
+      <div style="text-align:center;margin-bottom:var(--sp-5);">
+        <div style="font-size:36px;margin-bottom:var(--sp-2);">${habit.icon}</div>
+        <div style="font-size:var(--text-md);font-weight:700;color:${habit.color};">${esc(habit.name)} 已完成</div>
+      </div>
+      <input id="note-input" type="text" value="${esc(oldNote)}" placeholder="备注（可选）"
+        style="width:100%;padding:12px 16px;border-radius:var(--radius-sm);border:1.5px solid var(--text-quaternary);
+        background:var(--bg);color:var(--text);font-size:var(--text-base);outline:none;font-family:inherit;
+        transition:border-color 0.2s;box-sizing:border-box;"
+        onfocus="this.style.borderColor='${habit.color}'" onblur="this.style.borderColor='var(--text-quaternary)'">
+      <div style="display:flex;gap:var(--sp-3);margin-top:var(--sp-5);">
+        <button id="note-skip" style="flex:1;padding:12px;border-radius:var(--radius-sm);border:1.5px solid var(--text-quaternary);
+          background:transparent;color:var(--text-secondary);font-size:var(--text-base);font-weight:600;
+          cursor:pointer;font-family:inherit;">跳过</button>
+        <button id="note-save" style="flex:1;padding:12px;border-radius:var(--radius-sm);border:none;
+          background:${habit.color};color:#fff;font-size:var(--text-base);font-weight:700;
+          cursor:pointer;font-family:inherit;">完成</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  const input = document.getElementById('note-input');
+  const finish = () => {
+    const note = input.value.trim();
+    toggleCheck(hid, today, note);
+    modal.remove();
+    row.classList.add('checked');
+    rippleOn(row);
+    const meta = row.querySelector('.check-row-meta');
+    if (meta && note) meta.textContent = note;
+    updateRing();
     if (HABITS.every(h => isChecked(h.id, today))) {
       setTimeout(() => showToast('🎉 全部完成！今天太自律了！'), 350);
     }
-  } else {
-    row.classList.remove('checked');
-  }
+  };
 
-  // 更新进度环
-  setTimeout(() => {
-    const checkedIds = getTodayChecked();
-    const doneCount = checkedIds.length;
-    const total = HABITS.length;
-    const pct = Math.round((doneCount / total) * 100);
-    const ringLen = 2 * Math.PI * 56;
-    const fill = document.getElementById('ring-fill');
-    if (fill) fill.setAttribute('stroke-dashoffset', ringLen * (1 - pct/100));
-    const pctEl = document.getElementById('ring-pct');
-    if (pctEl) { pctEl.textContent = pct + '%'; pctEl.style.color = pct===100?'#A78BFA':'var(--text)'; }
-    const sub = document.querySelector('.hero-ring-sub');
-    if (sub) sub.textContent = doneCount+'/'+total+' 项';
-  }, 100);
+  document.getElementById('note-save').onclick = finish;
+  document.getElementById('note-skip').onclick = finish;
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') finish(); });
+
+  // 点击遮罩关闭（视为跳过）
+  modal.addEventListener('click', e => {
+    if (e.target === modal) finish();
+  });
+
+  setTimeout(() => input.focus(), 200);
+}
+
+function rippleOn(row) {
+  const ripple = document.createElement('div');
+  ripple.className = 'check-ripple';
+  ripple.style.width = '90px'; ripple.style.height = '90px';
+  ripple.style.left = '50%'; ripple.style.top = '50%';
+  ripple.style.marginLeft = '-45px'; ripple.style.marginTop = '-45px';
+  row.appendChild(ripple);
+  requestAnimationFrame(() => ripple.classList.add('go'));
+  setTimeout(() => ripple.remove(), 650);
+}
+
+function updateRing() {
+  const checkedIds = getTodayChecked();
+  const doneCount = checkedIds.length;
+  const total = HABITS.length;
+  const pct = Math.round((doneCount / total) * 100);
+  const ringLen = 2 * Math.PI * 56;
+  const fill = document.getElementById('ring-fill');
+  if (fill) fill.setAttribute('stroke-dashoffset', ringLen * (1 - pct/100));
+  const pctEl = document.getElementById('ring-pct');
+  if (pctEl) { pctEl.textContent = pct + '%'; pctEl.style.color = pct===100?'#A78BFA':'var(--text)'; }
+  const sub = document.querySelector('.hero-ring-sub');
+  if (sub) sub.textContent = doneCount+'/'+total+' 项';
 }
 
 // ============================================================

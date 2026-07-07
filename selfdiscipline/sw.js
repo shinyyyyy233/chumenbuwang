@@ -1,4 +1,4 @@
-const CACHE_NAME = 'selfdiscipline-v2';
+const CACHE_NAME = 'selfdiscipline-v3';
 const ASSETS = [
   '/selfdiscipline/',
   '/selfdiscipline/index.html',
